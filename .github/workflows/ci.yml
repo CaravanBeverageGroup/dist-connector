@@ -2,6 +2,8 @@ name: ci
 
 on:
   push:
+    branches: [ main ]
+    tags: [ "v*.*.*" ]
   pull_request:
 
 jobs:
@@ -15,4 +17,31 @@ jobs:
         run: bash ./scripts/check_public_safe.sh
       - name: gitleaks
         run: docker run --rm -v "${GITHUB_WORKSPACE}:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --verbose
-  # Сборка и публикация образа в ghcr.io (:vX.Y.Z / :canary) добавляются вместе с кодом коннектора.
+
+  build-and-publish:
+    needs: public-safety
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Логин в GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Сборка и публикация образа
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/caravanbeveragegroup/dist-connector:canary
+            ghcr.io/caravanbeveragegroup/dist-connector:sha-${{ github.sha }}
+            ${{ startsWith(github.ref, 'refs/tags/v') && format('ghcr.io/caravanbeveragegroup/dist-connector:{0}', github.ref_name) || '' }}
+            ${{ startsWith(github.ref, 'refs/tags/v') && 'ghcr.io/caravanbeveragegroup/dist-connector:stable' || '' }}

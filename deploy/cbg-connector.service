@@ -1,0 +1,14 @@
+[Unit]
+Description=CBG Data Exchange Connector Job
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cbg-connector
+ExecStart=/usr/bin/bash /opt/cbg-connector/tick.sh
+User=root
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cbg-connector
